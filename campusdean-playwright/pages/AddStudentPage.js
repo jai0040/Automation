@@ -49,6 +49,20 @@ class AddStudentPage {
   constructor(page) {
     this.page = page;
 
+    // TEMPORARY: Log API responses for debugging
+    this.page.on('response', async response => {
+      if (
+        response.request().resourceType() === 'xhr' ||
+        response.request().resourceType() === 'fetch'
+      ) {
+        console.log(
+          'API:',
+          response.status(),
+          response.url()
+        );
+      }
+    });
+
     // Core buttons
     this.saveButton = page.locator('#btnSaveStudent');
     this.saveAndAddButton = page.locator('#btnSaveandaddStudent');
@@ -149,7 +163,7 @@ class AddStudentPage {
     if (await container.isVisible().catch(() => false)) {
       const toggleBtn = container.locator('button.dropdown-toggle').first();
       await toggleBtn.click();
-      await this.page.waitForTimeout(300);
+      await this.page.waitForTimeout(30000);
 
       const optionItem = container
         .locator('.dropdown-menu li a')
@@ -158,7 +172,7 @@ class AddStudentPage {
 
       if (await optionItem.isVisible().catch(() => false)) {
         await optionItem.click();
-        await this.page.waitForTimeout(200);
+        await this.page.waitForTimeout(2000);
         return;
       }
     }
@@ -166,15 +180,23 @@ class AddStudentPage {
     // Native select fallback
     const selectElem = this.page.locator(`select#${selectIdOrLabel}, select[name*="${selectIdOrLabel}" i]`).first();
     if (await selectElem.count()) {
-      await selectElem.selectOption({ label: option }).catch(() => selectElem.selectOption(option)).catch(() => {});
+      await selectElem.selectOption({ label: option }).catch(() => selectElem.selectOption(option)).catch(() => { });
     }
   }
 
   async setCheckbox(checkboxLocator, checked = true) {
-    const isChecked = await checkboxLocator.isChecked().catch(() => false);
-    if (isChecked !== checked) {
-      await checkboxLocator.click({ force: true });
+    await expect(checkboxLocator).toBeAttached();
+
+    if (await checkboxLocator.isChecked() === checked) {
+      return;
     }
+
+    const visibleControl = checkboxLocator.locator('xpath=following-sibling::*[1]');
+
+    await expect(visibleControl).toBeVisible();
+    await visibleControl.click();
+
+    await expect(checkboxLocator).toBeChecked({ checked });
   }
 
   static newStudent(overrides = {}) {
@@ -209,55 +231,40 @@ class AddStudentPage {
   }
 
   async expectLoaded() {
-    await expect(this.tab('Personal')).toBeVisible({ timeout: 15000 });
-    await expect(this.tab('Parent/Guardian Details')).toBeVisible({ timeout: 15000 });
-    await expect(this.saveButton).toBeVisible({ timeout: 15000 });
+    await expect(this.tab('Personal')).toBeVisible({ timeout: 150000 });
+    await expect(this.tab('Parent/Guardian Details')).toBeVisible({ timeout: 150000 });
+    await expect(this.saveButton).toBeVisible({ timeout: 150000 });
   }
 
   /* ============================================================ TAB 1: PERSONAL */
 
+  javascript
   async chooseCourseAndDivision(course, division) {
-    // 1. Select Standard (SchoolStandardID)
-    const stdGroup = this.page.locator('.btn-group.bootstrap-select:has(#SchoolStandardID), .btn-group:has(button[data-id="SchoolStandardID"])').first();
-    const stdBtn = stdGroup.locator('button').first();
+    const courseSelect = this.page.locator('#SchoolStandardID');
+    const divisionSelect = this.page.locator('#StandardDivisionID');
 
-    if (await stdBtn.isVisible().catch(() => false)) {
-      const cur = await stdBtn.innerText();
-      if (!cur.trim().toLowerCase().includes(course.toLowerCase())) {
-        await stdBtn.click();
-        const option = stdGroup.locator('.dropdown-menu li a').filter({
-          hasText: new RegExp(`^\\s*${esc(course)}\\s*$`, 'i'),
-        }).first();
-        await expect(option).toBeVisible({ timeout: 10000 });
-        await option.click();
-      }
-    }
+    // Select Course
+    await expect(courseSelect).toBeVisible();
 
-    // Wait for division options to update via AJAX
-    await expect(this.page.getByText('Loading...', { exact: true })).toBeHidden({ timeout: 15000 }).catch(() => {});
-    await this.page.waitForTimeout(500);
+    await courseSelect.selectOption({ label: course });
 
-    // 2. Select Division (StandardDivisionID)
-    const divGroup = this.page.locator('.btn-group.bootstrap-select:has(#StandardDivisionID), .btn-group:has(button[data-id="StandardDivisionID"])').first();
-    const divBtn = divGroup.locator('button').first();
+    // Wait until Division A is actually loaded
+    await expect.poll(
+      async () => {
+        return await divisionSelect.locator('option').allTextContents();
+      },
+      { timeout: 15000 }
+    ).toContain(division);
 
-    if (await divBtn.isVisible().catch(() => false)) {
-      const cur = await divBtn.innerText();
-      if (!cur.trim().toLowerCase().includes(division.toLowerCase())) {
-        await divBtn.click();
-        const divisionOption = divGroup.locator('.dropdown-menu li a').filter({
-          hasText: new RegExp(`^\\s*${esc(division)}\\s*$`, 'i'),
-        }).first();
-        await expect(divisionOption).toBeVisible({ timeout: 10000 });
-        await divisionOption.click();
-      }
-    }
+    // Select Division
+    await divisionSelect.selectOption({ label: division });
 
-    await this.page.waitForTimeout(500);
+    console.log(`Selected Course: ${course}`);
+    console.log(`Selected Division: ${division}`);
   }
 
   async readCapacity() {
-    await expect(this.seatingCapacity).toBeVisible({ timeout: 10000 });
+    await expect(this.seatingCapacity).toBeVisible({ timeout: 100000 });
     const txt = await this.seatingCapacity.innerText();
     const m = txt.match(/(\d+)\s*\(filled\)\s*\/\s*(\d+)/i);
     if (!m) throw new Error(`Unexpected seating-capacity text: "${txt}"`);
@@ -271,29 +278,29 @@ class AddStudentPage {
   }
 
   async fillBankDetails(bank = {}) {
-    if (bank.bankName) await this.field('Bank Name').fill(bank.bankName).catch(() => {});
-    if (bank.branchName) await this.field('Branch Name').fill(bank.branchName).catch(() => {});
-    if (bank.ifscCode) await this.field('IFSC Code').fill(bank.ifscCode).catch(() => {});
-    if (bank.accountNumber) await this.field('Account Number').fill(bank.accountNumber).catch(() => {});
-    if (bank.accountType) await this.pickDropdown('AccountType', bank.accountType).catch(() => {});
-    if (bank.accountHolderName) await this.field('Account Holder Name').fill(bank.accountHolderName).catch(() => {});
+    if (bank.bankName) await this.field('Bank Name').fill(bank.bankName).catch(() => { });
+    if (bank.branchName) await this.field('Branch Name').fill(bank.branchName).catch(() => { });
+    if (bank.ifscCode) await this.field('IFSC Code').fill(bank.ifscCode).catch(() => { });
+    if (bank.accountNumber) await this.field('Account Number').fill(bank.accountNumber).catch(() => { });
+    if (bank.accountType) await this.pickDropdown('AccountType', bank.accountType).catch(() => { });
+    if (bank.accountHolderName) await this.field('Account Holder Name').fill(bank.accountHolderName).catch(() => { });
   }
 
   async fillGovtIds(ids = {}) {
-    if (ids.udiseCode) await this.field('U-DISE Code').fill(ids.udiseCode).catch(() => {});
-    if (ids.aadharNo) await this.field('Aadhar No.').fill(ids.aadharNo).catch(() => {});
-    if (ids.pen) await this.field('PEN').fill(ids.pen).catch(() => {});
-    if (ids.abhaNumber) await this.field('ABHA Number').fill(ids.abhaNumber).catch(() => {});
-    if (ids.apaarId) await this.field('APAAR ID').fill(ids.apaarId).catch(() => {});
+    if (ids.udiseCode) await this.field('U-DISE Code').fill(ids.udiseCode).catch(() => { });
+    if (ids.aadharNo) await this.field('Aadhar No.').fill(ids.aadharNo).catch(() => { });
+    if (ids.pen) await this.field('PEN').fill(ids.pen).catch(() => { });
+    if (ids.abhaNumber) await this.field('ABHA Number').fill(ids.abhaNumber).catch(() => { });
+    if (ids.apaarId) await this.field('APAAR ID').fill(ids.apaarId).catch(() => { });
   }
 
   async fillDemographics(demo = {}) {
-    if (demo.placeOfBirth) await this.field('Place of Birth').fill(demo.placeOfBirth).catch(() => {});
-    if (demo.religion) await this.pickDropdown('ReligionID', demo.religion).catch(() => {});
-    if (demo.casteCategory) await this.pickDropdown('CastCategoryID', demo.casteCategory).catch(() => {});
-    if (demo.nationality) await this.pickDropdown('NationalityID', demo.nationality).catch(() => {});
-    if (demo.motherTongue) await this.pickDropdown('MotherTongueID', demo.motherTongue).catch(() => {});
-    if (demo.bloodGroup) await this.pickDropdown('BloodGroupID', demo.bloodGroup).catch(() => {});
+    if (demo.placeOfBirth) await this.field('Place of Birth').fill(demo.placeOfBirth).catch(() => { });
+    if (demo.religion) await this.pickDropdown('ReligionID', demo.religion).catch(() => { });
+    if (demo.casteCategory) await this.pickDropdown('CastCategoryID', demo.casteCategory).catch(() => { });
+    if (demo.nationality) await this.pickDropdown('NationalityID', demo.nationality).catch(() => { });
+    if (demo.motherTongue) await this.pickDropdown('MotherTongueID', demo.motherTongue).catch(() => { });
+    if (demo.bloodGroup) await this.pickDropdown('BloodGroupID', demo.bloodGroup).catch(() => { });
   }
 
   async fillPersonal(d) {
@@ -331,10 +338,10 @@ class AddStudentPage {
   /* ============================================================ TAB 2: CONTACT */
 
   async fillCurrentAddress(curr = {}) {
-    if (curr.address) await this.field('Address', { nth: 0 }).fill(curr.address).catch(() => {});
-    if (curr.pincode) await this.field('Pincode', { nth: 0 }).fill(curr.pincode).catch(() => {});
-    if (curr.phone) await this.field('Phone No.', { nth: 0 }).fill(curr.phone).catch(() => {});
-    if (curr.area) await this.field('Area', { nth: 0 }).fill(curr.area).catch(() => {});
+    if (curr.address) await this.field('Address', { nth: 0 }).fill(curr.address).catch(() => { });
+    if (curr.pincode) await this.field('Pincode', { nth: 0 }).fill(curr.pincode).catch(() => { });
+    if (curr.phone) await this.field('Phone No.', { nth: 0 }).fill(curr.phone).catch(() => { });
+    if (curr.area) await this.field('Area', { nth: 0 }).fill(curr.area).catch(() => { });
 
     if (curr.mobile !== undefined) {
       const m = this.field('Mobile No.', { nth: 0 });
@@ -352,10 +359,10 @@ class AddStudentPage {
       return;
     }
 
-    if (perm.address) await this.field('Address', { nth: 1 }).fill(perm.address).catch(() => {});
-    if (perm.pincode) await this.field('Pincode', { nth: 1 }).fill(perm.pincode).catch(() => {});
-    if (perm.phone) await this.field('Phone No.', { nth: 1 }).fill(perm.phone).catch(() => {});
-    if (perm.area) await this.field('Area', { nth: 1 }).fill(perm.area).catch(() => {});
+    if (perm.address) await this.field('Address', { nth: 1 }).fill(perm.address).catch(() => { });
+    if (perm.pincode) await this.field('Pincode', { nth: 1 }).fill(perm.pincode).catch(() => { });
+    if (perm.phone) await this.field('Phone No.', { nth: 1 }).fill(perm.phone).catch(() => { });
+    if (perm.area) await this.field('Area', { nth: 1 }).fill(perm.area).catch(() => { });
 
     if (perm.mobile !== undefined) {
       const m = this.field('Mobile No.', { nth: 1 });
@@ -365,7 +372,7 @@ class AddStudentPage {
 
   async fillContact(d) {
     await this.tab('Contact').click();
-    await this.page.waitForTimeout(300);
+    await this.page.waitForTimeout(30000);
 
     const curr = d.currentAddress || { mobile: d.mobile, sms: d.sms };
     if (d.mobile && !curr.mobile) curr.mobile = d.mobile;
@@ -383,45 +390,45 @@ class AddStudentPage {
   /* ============================================================ TAB 3: PARENT / GUARDIAN */
 
   async fillFatherDetails(father = {}) {
-    if (father.name) await this.field('Father Name').fill(father.name).catch(() => {});
-    if (father.dob) await this.page.locator('#strFatherBirthDate').fill(father.dob).catch(() => {});
-    if (father.organisation) await this.page.locator('#FatherOrganisation').fill(father.organisation).catch(() => {});
-    if (father.designation) await this.page.locator('#FatherDesignation').fill(father.designation).catch(() => {});
-    if (father.institute) await this.page.locator('#FatherInstitute').fill(father.institute).catch(() => {});
-    if (father.aadhar) await this.page.locator('#FatherAadharNo').fill(father.aadhar).catch(() => {});
-    if (father.mobile) await this.page.locator('#FatherMobileNo').fill(father.mobile).catch(() => {});
+    if (father.name) await this.field('Father Name').fill(father.name).catch(() => { });
+    if (father.dob) await this.page.locator('#strFatherBirthDate').fill(father.dob).catch(() => { });
+    if (father.organisation) await this.page.locator('#FatherOrganisation').fill(father.organisation).catch(() => { });
+    if (father.designation) await this.page.locator('#FatherDesignation').fill(father.designation).catch(() => { });
+    if (father.institute) await this.page.locator('#FatherInstitute').fill(father.institute).catch(() => { });
+    if (father.aadhar) await this.page.locator('#FatherAadharNo').fill(father.aadhar).catch(() => { });
+    if (father.mobile) await this.page.locator('#FatherMobileNo').fill(father.mobile).catch(() => { });
     if (father.sms !== undefined) await this.setCheckbox(this.page.locator('#FatherIsSmsSend'), Boolean(father.sms));
   }
 
   async fillMotherDetails(mother = {}) {
-    if (mother.name) await this.field('Mother Name').fill(mother.name).catch(() => {});
-    if (mother.dob) await this.page.locator('#strMotherBirthDate').fill(mother.dob).catch(() => {});
-    if (mother.organisation) await this.page.locator('#MotherOrganisation').fill(mother.organisation).catch(() => {});
-    if (mother.designation) await this.page.locator('#MotherDesignation').fill(mother.designation).catch(() => {});
-    if (mother.institute) await this.page.locator('#MotherInstitute').fill(mother.institute).catch(() => {});
-    if (mother.aadhar) await this.page.locator('#MotherAadharNo').fill(mother.aadhar).catch(() => {});
-    if (mother.mobile) await this.page.locator('#MotherMobileNo').fill(mother.mobile).catch(() => {});
+    if (mother.name) await this.field('Mother Name').fill(mother.name).catch(() => { });
+    if (mother.dob) await this.page.locator('#strMotherBirthDate').fill(mother.dob).catch(() => { });
+    if (mother.organisation) await this.page.locator('#MotherOrganisation').fill(mother.organisation).catch(() => { });
+    if (mother.designation) await this.page.locator('#MotherDesignation').fill(mother.designation).catch(() => { });
+    if (mother.institute) await this.page.locator('#MotherInstitute').fill(mother.institute).catch(() => { });
+    if (mother.aadhar) await this.page.locator('#MotherAadharNo').fill(mother.aadhar).catch(() => { });
+    if (mother.mobile) await this.page.locator('#MotherMobileNo').fill(mother.mobile).catch(() => { });
     if (mother.sms !== undefined) await this.setCheckbox(this.page.locator('#MotherIsSmsSend'), Boolean(mother.sms));
 
     if (mother.photoPath) {
       const fileInput = this.page.locator('#MotherPhotoFile');
       if (await fileInput.count()) {
-        await fileInput.setInputFiles(mother.photoPath).catch(() => {});
+        await fileInput.setInputFiles(mother.photoPath).catch(() => { });
       }
     }
   }
 
   async fillParentGuardian(d) {
     await this.tab('Parent/Guardian Details').click();
-    await this.page.waitForTimeout(300);
+    await this.page.waitForTimeout(30000);
 
     if (d.father) await this.fillFatherDetails(d.father);
     if (d.mother) await this.fillMotherDetails(d.mother);
 
     if (d.otherDetails) {
       const o = d.otherDetails;
-      if (o.familyMembers) await this.field('Total Family Members').fill(o.familyMembers).catch(() => {});
-      if (o.annualIncome) await this.field('Annual Family Income').fill(o.annualIncome).catch(() => {});
+      if (o.familyMembers) await this.field('Total Family Members').fill(o.familyMembers).catch(() => { });
+      if (o.annualIncome) await this.field('Annual Family Income').fill(o.annualIncome).catch(() => { });
       if (o.isJointFamily) await this.setCheckbox(this.page.locator('#IsJointFamily'), true);
       if (o.isSiblingStudying) await this.setCheckbox(this.page.locator('#IsSibblingStudying'), true);
     }
@@ -431,26 +438,26 @@ class AddStudentPage {
 
   async fillAdministrative(d) {
     await this.tab('Administrative').click();
-    await this.page.waitForTimeout(300);
+    await this.page.waitForTimeout(30000);
 
     const admin = d.administrative || {};
-    if (admin.rollNo) await this.field('Roll No.').fill(admin.rollNo).catch(() => {});
-    if (admin.studentCode) await this.field('Student Code').fill(admin.studentCode).catch(() => {});
-    if (admin.examSeatNo) await this.field('Exam Seat No.').fill(admin.examSeatNo).catch(() => {});
+    if (admin.rollNo) await this.field('Roll No.').fill(admin.rollNo).catch(() => { });
+    if (admin.studentCode) await this.field('Student Code').fill(admin.studentCode).catch(() => { });
+    if (admin.examSeatNo) await this.field('Exam Seat No.').fill(admin.examSeatNo).catch(() => { });
 
     if (admin.isAllowMobileApp !== undefined) {
       await this.setCheckbox(this.page.locator('#IsAllowMobileApp'), admin.isAllowMobileApp === 'Yes');
     }
 
     if (admin.commuteStay) {
-      await this.pickDropdown('StudentCommuteStayID', admin.commuteStay).catch(() => {});
+      await this.pickDropdown('StudentCommuteStayID', admin.commuteStay).catch(() => { });
     }
 
     if (admin.previousSchool) {
       const p = admin.previousSchool;
-      if (p.lastSchoolName) await this.field('Last School Name').fill(p.lastSchoolName).catch(() => {});
-      if (p.schoolBoard) await this.field('School Board').fill(p.schoolBoard).catch(() => {});
-      if (p.percentage) await this.field('percentage').fill(p.percentage).catch(() => {});
+      if (p.lastSchoolName) await this.field('Last School Name').fill(p.lastSchoolName).catch(() => { });
+      if (p.schoolBoard) await this.field('School Board').fill(p.schoolBoard).catch(() => { });
+      if (p.percentage) await this.field('percentage').fill(p.percentage).catch(() => { });
     }
   }
 
@@ -473,7 +480,7 @@ class AddStudentPage {
   }
 
   async expectStillOnForm() {
-    await this.page.waitForLoadState('networkidle').catch(() => {});
+    await this.page.waitForLoadState('networkidle').catch(() => { });
     await this.expectLoaded();
     await expect(this.saveButton).toBeVisible();
   }

@@ -2,7 +2,7 @@
   "cookies": [
     {
       "name": "ASP.NET_SessionId",
-      "value": "wjtuyl0vbowcbvp3tgmoen5c",
+      "value": "b2ylhdyoj5n1nbygf03t2kpu",
       "domain": "staging.campusdean.com",
       "path": "/",
       "expires": -1,
@@ -12,10 +12,10 @@
     },
     {
       "name": "cf_clearance",
-      "value": "Cv-LLKhkDp2LYvFEtMRz451ApJ2Q0O6Jwu3KiT_swwvGKP8rOnhZV8D6egIWI6fcRodUj-MvDfYWcpTCBusvuvxOc8Bnt0mgRd4GCixvo3WhPiwQL-ypR65OihC9dpnHMtqHbEV-qKjoNvN1YfYto4FmMRWIUQzn4-P08Wu9a82PAx9gFa-OoNEPFibGPl6B50MBN9xTxigbwou43_G7zqLOYApOMvuUf442ouyKndnjgV8nmlUUl9xrBSwFISgtL5hmhmb38LerHlVFvXffkZyB98hIo9yTClQb_Z9pCXNlO_fmaEA6ZYH8rE3CBtc-H0GkI2Nvr0Ed9KPbFU7XSoFM797-rzUxEAfz0Ss",
+      "value": "CiqpOzCVVVOEU0iZi3JLNmFj1oP3Jxbwr6Rt5LUyLDY-WpgQUc-9JCQtYPkwQE6w0vGFj6ajUKmpTsG4bdfPx9t8S5OwhYqsN3OCSMK3uVWhVac_pxbRBbQr-grFIPlKGI9pNJi3ncQQSh5pUTZvOqIqdR1RoMDDJMt1ErQkRZM_Laq3UTOwtII0dlJWXanVBnptSbVY4LO5hF5iFmnRAAuK5DI7_-3etHeOetnV-XIss3qs51ItSuGJmmrxO3CkGgjYy4Li_iTlplLzCQmGh3KF-p5zp8pghb9cR3QCDiPyEA60qA39e2OT-Ai2mFvtoPzvdQwVJtbPb9DfwIsUqdjxS8032xU_YU2z2Es",
       "domain": ".campusdean.com",
       "path": "/",
-      "expires": 1824889717.037054,
+      "expires": 1826614349.97274,
       "httpOnly": true,
       "secure": true,
       "sameSite": "None",
@@ -27,7 +27,7 @@
       "value": "WmuNafB39HYsPBJHkqsSfQ==",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.069081,
+      "expires": 1829638351.659525,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -37,7 +37,7 @@
       "value": "M1TrajKuIRm+cUHQfr6s5yaz6xipC9vDtmDH/UhdJmw2gR/CcFnKfqy5sw1RGeeh",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.069181,
+      "expires": 1829638351.659633,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -47,17 +47,17 @@
       "value": "wRJnEpjbuXa5ZEtWGFf69Q==",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.069248,
+      "expires": 1829638351.659682,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
     },
     {
       "name": "CKLocalIP",
-      "value": "hipr4UBgr9POm/oKBXPjxOdKs/uvwR/WDlfD9hLmriIg5J1yEJnM2OeIf1rDwjZRnUFgH3k+hGZfCo+JQS33MtrnTbJDced5L3pfO8ZadF8dU7SSEo5YtuXzbWQ5IDCf",
+      "value": "zQma7aTHHHb3IBNbhyS+gKwKSZyJiRNVIgTtdGDoptBL9S1nkh9iRl5Ija0QbWw2pDq0SSJd3uB1B1XwQrLgChm0Bp2vpnvHmnny15GGshD09CPAAebcuOzam5eAL2HU",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.069304,
+      "expires": 1829638351.659725,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -67,7 +67,7 @@
       "value": "vKuxKGUM59CRuOteCD0+kA==",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.06939,
+      "expires": 1829638351.659813,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -77,7 +77,7 @@
       "value": "vKuxKGUM59CRuOteCD0+kA==",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.069463,
+      "expires": 1829638351.659887,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -87,7 +87,7 @@
       "value": "WmuNafB39HYsPBJHkqsSfQ==",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.069503,
+      "expires": 1829638351.659928,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -97,7 +97,7 @@
       "value": "QhmSWShlTXsosx9FLjXudw==",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.069544,
+      "expires": 1829638351.659968,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -107,7 +107,7 @@
       "value": "KAHnfWPQBVm/q4xFLyxqEw==",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.069587,
+      "expires": 1829638351.660013,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -117,7 +117,7 @@
       "value": "QNNaKBppBskwp5SejW8BVSOFwZejPiAZ9mla7P7jq91oZH2mJrhG9Kecbr8kGzEh",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.069628,
+      "expires": 1829638351.660053,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -127,7 +127,7 @@
       "value": "gQMrbOfk2UGa1IohMhGrQ094L0U7UzAozBYIOvp5/EbsCJ0AdH6pFxsUSjpr/M5fqIYWbzrnYjpii9mHw+VLSiInfhF5TtsMKag0sg1NdII=",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.06967,
+      "expires": 1829638351.660097,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
@@ -137,20 +137,22 @@
       "value": "WmuNafB39HYsPBJHkqsSfQ==",
       "domain": "staging.campusdean.com",
       "path": "/",
-      "expires": 1827913719.069712,
+      "expires": 1829638351.66014,
       "httpOnly": false,
       "secure": false,
       "sameSite": "Lax"
     },
     {
       "name": "__cf_bm",
-      "value": "8Jc1ksrWK5ICJzNXiDR59RhSLPEOvlzdBuhm.hIS85U-1793353718.9442523-1.0.1.1-IEKx9UaZSoTSNEWBakL2_AoCBqzx__HWzntG19PP4_TsMRAyZpnnu1ohOLWqwCvqMBAOP_1samljHipVvp4iENtgECbnh34emcgtHS.ajn3RIFW7AERKCw9m_kRU.UI_",
+      "value": "c9KW.1_I8tEVBr07n0eA9gVwSZSKpv9TXmgXAtVl9gc-1795078331.4223995-1.0.1.1-uT3ZDMrp.eANqijkc4znmerhBinNRYV7.wLNOMpBYYCL38wdMZWM0jYzyMXFiJTDyMnym5bQAvh6zz_2YtyQOz2XJbi6ML1bEckNqOINNIsZPPuW2BR8cIpuM_cInMLo",
       "domain": ".freshchat.com",
       "path": "/",
-      "expires": 1793355520.457388,
+      "expires": 1795080153.424447,
       "httpOnly": true,
       "secure": true,
-      "sameSite": "None"
+      "sameSite": "None",
+      "partitionKey": "https://campusdean.com",
+      "_crHasCrossSiteAncestor": true
     }
   ],
   "origins": []
