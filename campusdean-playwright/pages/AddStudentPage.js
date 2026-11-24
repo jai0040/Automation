@@ -163,7 +163,7 @@ class AddStudentPage {
     if (await container.isVisible().catch(() => false)) {
       const toggleBtn = container.locator('button.dropdown-toggle').first();
       await toggleBtn.click();
-      await this.page.waitForTimeout(30000);
+      await this.page.waitForTimeout(300);
 
       const optionItem = container
         .locator('.dropdown-menu li a')
@@ -172,7 +172,7 @@ class AddStudentPage {
 
       if (await optionItem.isVisible().catch(() => false)) {
         await optionItem.click();
-        await this.page.waitForTimeout(2000);
+        await this.page.waitForTimeout(200);
         return;
       }
     }
@@ -238,7 +238,6 @@ class AddStudentPage {
 
   /* ============================================================ TAB 1: PERSONAL */
 
-  javascript
   async chooseCourseAndDivision(course, division) {
     const courseSelect = this.page.locator('#SchoolStandardID');
     const divisionSelect = this.page.locator('#StandardDivisionID');
@@ -372,7 +371,7 @@ class AddStudentPage {
 
   async fillContact(d) {
     await this.tab('Contact').click();
-    await this.page.waitForTimeout(30000);
+    await this.page.waitForTimeout(300);
 
     const curr = d.currentAddress || { mobile: d.mobile, sms: d.sms };
     if (d.mobile && !curr.mobile) curr.mobile = d.mobile;
@@ -420,7 +419,7 @@ class AddStudentPage {
 
   async fillParentGuardian(d) {
     await this.tab('Parent/Guardian Details').click();
-    await this.page.waitForTimeout(30000);
+    await this.page.waitForTimeout(300);
 
     if (d.father) await this.fillFatherDetails(d.father);
     if (d.mother) await this.fillMotherDetails(d.mother);
@@ -438,7 +437,7 @@ class AddStudentPage {
 
   async fillAdministrative(d) {
     await this.tab('Administrative').click();
-    await this.page.waitForTimeout(30000);
+    await this.page.waitForTimeout(300);
 
     const admin = d.administrative || {};
     if (admin.rollNo) await this.field('Roll No.').fill(admin.rollNo).catch(() => { });
