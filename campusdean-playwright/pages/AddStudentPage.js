@@ -23,12 +23,12 @@ const FIELD_IDS = {
   'Branch Name': '#BankBranchName',
   'IFSC Code': '#IFSCcode',
   'Account Number': '#BankAccountNumber',
-  'Account Holder Name': '#BankAccountHolderName',
-  'U-DISE Code': '#UDISECode',
+  'Account Holder Name': '#AccountHolderName',
+  'U-DISE Code': '#DiseNo',
   'Aadhar No.': '#AadharNo',
   'PEN': '#PEN',
-  'ABHA Number': '#ABHANumber',
-  'APAAR ID': '#APAARID',
+  'ABHA Number': '#AbhaCardNo',
+  'APAAR ID': '#ApaarNo',
   'Father Name': '#FatherName',
   'Mother Name': '#MotherName',
   'Total Family Members': '#TotalFamilyMembers',
@@ -187,17 +187,51 @@ class AddStudentPage {
   async setCheckbox(checkboxLocator, checked = true) {
     await expect(checkboxLocator).toBeAttached();
 
-    if (await checkboxLocator.isChecked() === checked) {
+    const currentState = await checkboxLocator.isChecked();
+
+    if (currentState === checked) {
       return;
     }
 
-    const visibleControl = checkboxLocator.locator('xpath=following-sibling::*[1]');
-
-    await expect(visibleControl).toBeVisible();
-    await visibleControl.click();
+    await checkboxLocator.evaluate((element) => {
+      element.click();
+    });
 
     await expect(checkboxLocator).toBeChecked({ checked });
   }
+
+  static newStudent(overrides = {}) {
+    const d = {
+      isNewAdmission: false,
+      gr: '',
+      course: env.studentCourse,
+      division: env.studentDivision,
+      first: studentData.namePrefix,
+      middle: studentData.defaults.middle,
+      last: `T${stamp()}`,
+      gender: studentData.defaults.gender,
+      dob: studentData.defaults.dob,
+      admissionDate: '',
+      mobile: studentData.defaults.currentAddress.mobile,
+      sms: true,
+      currentAddress: { ...studentData.defaults.currentAddress },
+      sameAsCurrent: true,
+      permanentAddress: { ...studentData.defaults.permanentAddress },
+      father: { ...studentData.defaults.father },
+      mother: { ...studentData.defaults.mother },
+      guardian1: { ...studentData.defaults.guardian1 },
+      guardian2: { ...studentData.defaults.guardian2 },
+      otherDetails: { ...studentData.defaults.otherDetails },
+      administrative: { ...studentData.defaults.administrative },
+      bank: { ...studentData.defaults.bank },
+      govtIds: { ...studentData.defaults.govtIds },
+      ...overrides,
+    };
+
+    d.fullName = [d.first, d.middle, d.last].filter(Boolean).join(' ');
+    return d;
+  }
+
 
   static newStudent(overrides = {}) {
     const d = {
@@ -270,10 +304,44 @@ class AddStudentPage {
     return { filled: Number(m[1]), total: Number(m[2]) };
   }
 
+
   async setDob(dob) {
     const input = this.field('Date of Birth');
-    await input.fill(dob);
-    await input.press('Tab');
+
+    // Convert dd/MM/yyyy into a JavaScript Date.
+    const [day, month, year] = dob.split('/').map(Number);
+
+    const date = new Date(year, month - 1, day);
+
+    if (
+      date.getDate() !== day ||
+      date.getMonth() !== month - 1 ||
+      date.getFullYear() !== year
+    ) {
+      throw new Error(`Invalid DOB supplied: ${dob}`);
+    }
+
+    // Set date through the application's Bootstrap datepicker.
+    await input.evaluate((el, dateParts) => {
+      const $ = window.jQuery || window.$;
+
+      if (!$ || !$.fn.datepicker) {
+        throw new Error('Datepicker plugin is not available');
+      }
+
+      const selectedDate = new Date(
+        dateParts.year,
+        dateParts.month - 1,
+        dateParts.day
+      );
+
+      $(el).datepicker('setDate', selectedDate);
+    }, { day, month, year });
+
+    // Verify that the datepicker retained the value.
+    await expect(input).toHaveValue(dob);
+
+    console.log('DOB successfully selected:', await input.inputValue());
   }
 
   async fillBankDetails(bank = {}) {
@@ -281,7 +349,7 @@ class AddStudentPage {
     if (bank.branchName) await this.field('Branch Name').fill(bank.branchName).catch(() => { });
     if (bank.ifscCode) await this.field('IFSC Code').fill(bank.ifscCode).catch(() => { });
     if (bank.accountNumber) await this.field('Account Number').fill(bank.accountNumber).catch(() => { });
-    if (bank.accountType) await this.pickDropdown('AccountType', bank.accountType).catch(() => { });
+    if (bank.accountType) await this.pickDropdown('AccountTypeID', bank.accountType).catch(() => { });
     if (bank.accountHolderName) await this.field('Account Holder Name').fill(bank.accountHolderName).catch(() => { });
   }
 
