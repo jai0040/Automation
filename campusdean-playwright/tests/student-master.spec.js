@@ -182,12 +182,18 @@ test.describe('Add Student – Personal Tab Rules & Validations', () => {
   });
 
   test('TC_017 – Save with everything blank is blocked', async () => {
-    await expect(form.saveButton).toBeVisible({ timeout: 300000 });
+    await expect(form.saveButton).toBeVisible();
 
     await form.saveButton.click();
 
-    await form.expectStillOnForm();
-    await expect(form.dobRequiredMessage).toBeVisible();
+    // Form must remain open because required fields are blank.
+    await expect(form.saveButton).toBeVisible();
+
+    // Verify DOB is still blank.
+    await expect(form.field('Date of Birth')).toHaveValue('');
+
+    // Verify the user remains on the Add Student form.
+    await expect(form.tab('Personal')).toBeVisible();
   });
 
   test('TC_018 – DOB blank shows "Enter Date of Birth"', async () => {

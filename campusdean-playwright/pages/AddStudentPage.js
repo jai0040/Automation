@@ -345,29 +345,77 @@ class AddStudentPage {
   }
 
   async fillBankDetails(bank = {}) {
-    if (bank.bankName) await this.field('Bank Name').fill(bank.bankName).catch(() => { });
-    if (bank.branchName) await this.field('Branch Name').fill(bank.branchName).catch(() => { });
-    if (bank.ifscCode) await this.field('IFSC Code').fill(bank.ifscCode).catch(() => { });
-    if (bank.accountNumber) await this.field('Account Number').fill(bank.accountNumber).catch(() => { });
-    if (bank.accountType) await this.pickDropdown('AccountTypeID', bank.accountType).catch(() => { });
-    if (bank.accountHolderName) await this.field('Account Holder Name').fill(bank.accountHolderName).catch(() => { });
+    if (bank.bankName) {
+      await this.field('Bank Name').fill(bank.bankName);
+    }
+
+    if (bank.branchName) {
+      await this.field('Branch Name').fill(bank.branchName);
+    }
+
+    if (bank.ifscCode) {
+      await this.field('IFSC Code').fill(bank.ifscCode);
+    }
+
+    if (bank.accountNumber) {
+      await this.field('Account Number').fill(bank.accountNumber);
+    }
+
+    if (bank.accountType) {
+      await this.pickDropdown('AccountTypeID', bank.accountType);
+    }
+
+    if (bank.accountHolderName) {
+      await this.field('Account Holder Name').fill(bank.accountHolderName);
+    }
   }
 
   async fillGovtIds(ids = {}) {
-    if (ids.udiseCode) await this.field('U-DISE Code').fill(ids.udiseCode).catch(() => { });
-    if (ids.aadharNo) await this.field('Aadhar No.').fill(ids.aadharNo).catch(() => { });
-    if (ids.pen) await this.field('PEN').fill(ids.pen).catch(() => { });
-    if (ids.abhaNumber) await this.field('ABHA Number').fill(ids.abhaNumber).catch(() => { });
-    if (ids.apaarId) await this.field('APAAR ID').fill(ids.apaarId).catch(() => { });
+    if (ids.udiseCode) {
+      await this.field('U-DISE Code').fill(ids.udiseCode);
+    }
+
+    if (ids.aadharNo) {
+      await this.field('Aadhar No.').fill(ids.aadharNo);
+    }
+
+    if (ids.pen) {
+      await this.field('PEN').fill(ids.pen);
+    }
+
+    if (ids.abhaNumber) {
+      await this.field('ABHA Number').fill(ids.abhaNumber);
+    }
+
+    if (ids.apaarId) {
+      await this.field('APAAR ID').fill(ids.apaarId);
+    }
   }
 
   async fillDemographics(demo = {}) {
-    if (demo.placeOfBirth) await this.field('Place of Birth').fill(demo.placeOfBirth).catch(() => { });
-    if (demo.religion) await this.pickDropdown('ReligionID', demo.religion).catch(() => { });
-    if (demo.casteCategory) await this.pickDropdown('CastCategoryID', demo.casteCategory).catch(() => { });
-    if (demo.nationality) await this.pickDropdown('NationalityID', demo.nationality).catch(() => { });
-    if (demo.motherTongue) await this.pickDropdown('MotherTongueID', demo.motherTongue).catch(() => { });
-    if (demo.bloodGroup) await this.pickDropdown('BloodGroupID', demo.bloodGroup).catch(() => { });
+    if (demo.placeOfBirth) {
+      await this.field('Place of Birth').fill(demo.placeOfBirth);
+    }
+
+    if (demo.religion) {
+      await this.pickDropdown('ReligionID', demo.religion);
+    }
+
+    if (demo.casteCategory) {
+      await this.pickDropdown('CastCategoryID', demo.casteCategory);
+    }
+
+    if (demo.nationality) {
+      await this.pickDropdown('NationalityID', demo.nationality);
+    }
+
+    if (demo.motherTongue) {
+      await this.pickDropdown('MotherTongueID', demo.motherTongue);
+    }
+
+    if (demo.bloodGroup) {
+      await this.pickDropdown('BloodGroupID', demo.bloodGroup);
+    }
   }
 
   async fillPersonal(d) {
@@ -391,13 +439,15 @@ class AddStudentPage {
     if (d.gender) await this.pickDropdown('GenderID', d.gender);
     if (d.dob) await this.setDob(d.dob);
 
-    if (d.fillDemographics) {
-      await this.fillDemographics(d);
-    }
-    if (d.fillBank && d.bank) {
+    await this.fillDemographics(d);
+
+    if (d.bank) {
+      console.log('Filling Bank Details...');
       await this.fillBankDetails(d.bank);
     }
-    if (d.fillGovtIds && d.govtIds) {
+
+    if (d.govtIds) {
+      console.log('Filling Government IDs...');
       await this.fillGovtIds(d.govtIds);
     }
   }
