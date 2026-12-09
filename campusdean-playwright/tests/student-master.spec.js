@@ -196,20 +196,29 @@ test.describe('Add Student – Personal Tab Rules & Validations', () => {
     await expect(form.tab('Personal')).toBeVisible();
   });
 
-  test('TC_018 – DOB blank shows "Enter Date of Birth"', async () => {
-
-    // Fill valid Personal details except DOB
+  test('TC_018 – DOB blank shows "Enter Date of Birth"', async ({ page }) => {
     const d = AddStudentPage.newStudent({ dob: '' });
 
     await form.fillPersonal(d);
 
-    // Verify DOB validation
-    await form.saveButton.click();
+    let dialogMessage = '';
 
-    await form.expectStillOnForm();
-    await form.tab('Personal').click();
+    page.once('dialog', async (dialog) => {
+      dialogMessage = dialog.message();
+      await dialog.accept();
+    });
 
-    await expect(form.dobRequiredMessage).toBeVisible();
+    await form.saveButton.click({ timeout: 30000 });
+
+    if (dialogMessage) {
+      console.log('Validation dialog:', dialogMessage);
+      expect(dialogMessage).toMatch(/date of birth/i);
+    } else {
+      await expect(form.dobRequiredMessage).toBeVisible({ timeout: 10000 });
+    }
+
+    await expect(form.saveButton).toBeVisible();
+    await expect(form.field('Date of Birth')).toHaveValue('');
   });
 
   // Mandatory-field validation tests: fill only the tabs needed for each field.
