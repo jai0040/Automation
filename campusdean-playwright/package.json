@@ -9,6 +9,7 @@
     "test:ui": "playwright test --ui",
     "test:debug": "playwright test --debug",
     "test:login": "playwright test tests/login.spec.js",
+    "test:campusdean-login": "playwright test tests/campusdean-login.spec.js --headed",
     "test:smoke": "playwright test tests/smoke.spec.js",
     "report": "playwright show-report",
     "test:students": "playwright test --project=student-master",
