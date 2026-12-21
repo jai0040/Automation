@@ -13,7 +13,9 @@
     "test:smoke": "playwright test tests/smoke.spec.js",
     "report": "playwright show-report",
     "test:students": "playwright test --project=student-master",
-    "test:students:smoke": "playwright test --project=student-master --grep @smoke"
+    "test:students:smoke": "playwright test --project=student-master --grep @smoke",
+    "test:exam": "playwright test --project=exam-timetable",
+    "test:exam:headed": "playwright test --project=exam-timetable --headed"
   },
   "keywords": [
     "playwright",

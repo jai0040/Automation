@@ -71,7 +71,7 @@ module.exports = defineConfig({
     // Existing login + smoke suites (unchanged behaviour)
     {
       name: 'chromium',
-      testIgnore: [/student-master\.spec\.js/, /auth\.setup\.js/],
+      testIgnore: [/student-master\.spec\.js/, /exam-timetable\.spec\.js/, /auth\.setup\.js/],
       use: { ...devices['Desktop Chrome'] },
     },
 
@@ -81,6 +81,18 @@ module.exports = defineConfig({
       testMatch: /student-master\.spec\.js/,
       dependencies: ['setup'],
       timeout: 90 * 1000, // forms + saves are slower than login checks
+      use: {
+        ...devices['Desktop Chrome'],
+        storageState: 'playwright/.auth/admin.json',
+      },
+    },
+
+    // Exam -> Exam Timetable (needs a logged-in session)
+    {
+      name: 'exam-timetable',
+      testMatch: /exam-timetable\.spec\.js/,
+      dependencies: ['setup'],
+      timeout: 90 * 1000,
       use: {
         ...devices['Desktop Chrome'],
         storageState: 'playwright/.auth/admin.json',

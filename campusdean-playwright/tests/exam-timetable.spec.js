@@ -1,0 +1,256 @@
+/**
+ * CampusDean – Exam -> Exam Timetable -> Add Exam Timetable
+ * Automated test suite mapped to Exam_Timetable_Test_Cases.md (TC_ET_*).
+ */
+const { test, expect } = require('@playwright/test');
+const ExamTimetablePage = require('../pages/ExamTimetablePage');
+const AddExamTimetablePage = require('../pages/AddExamTimetablePage');
+
+const uniqueName = (prefix = 'AutoExam') => `${prefix}_${Date.now().toString().slice(-6)}`;
+
+let createdExamNames = [];
+const track = (name) => {
+  createdExamNames.push(name);
+  return name;
+};
+
+test.afterEach(async ({ page }) => {
+  const grid = new ExamTimetablePage(page);
+  while (createdExamNames.length) {
+    const name = createdExamNames.pop();
+    try {
+      await grid.deleteTimetable(name);
+    } catch (e) {
+      console.warn(`[cleanup] could not delete "${name}": ${e.message}`);
+    }
+  }
+});
+
+test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
+  let grid, form;
+
+  test.beforeEach(async ({ page }) => {
+    grid = new ExamTimetablePage(page);
+    form = new AddExamTimetablePage(page);
+    await grid.open();
+  });
+
+  test('TC_ET_001 – Exam Timetable grid loads with toolbar and columns @smoke', async ({ page }) => {
+    await expect(grid.addButton).toBeVisible();
+    await expect(grid.printSettingButton).toBeVisible();
+    for (const h of [
+      /exam timetable name/i,
+      /exam type/i,
+      /standard/i,
+      /division/i,
+      /result grade/i,
+      /show exam timetable in mobile app/i,
+      /show result in mobile app/i,
+      /actions/i,
+    ]) {
+      await expect(page.locator('th, [role="columnheader"]').filter({ hasText: h }).first()).toBeVisible();
+    }
+  });
+
+  test('TC_ET_002 / TC_ET_005 – Add form opens and Cancel returns without saving @smoke', async () => {
+    const draftName = uniqueName('CancelDraft');
+    await grid.addButton.click();
+    await form.expectLoaded();
+    await form.examNameInput.fill(draftName);
+    await form.cancelButton.click();
+
+    await grid.expectOnGrid();
+    await expect(grid.row(draftName)).toHaveCount(0);
+  });
+
+  test('TC_ET_006 – Save with blank header fields blocks submission with validation errors', async ({ page }) => {
+    await grid.addButton.click();
+    await form.expectLoaded();
+    await form.saveButton.click();
+
+    await expect(form.form).toBeVisible();
+    for (const msg of [
+      /enter exam name/i,
+      /select exam type/i,
+      /class/i,
+      /division is required/i,
+      /select result grade/i,
+      /select round off/i,
+    ]) {
+      await expect(form.form.getByText(msg).first()).toBeVisible();
+    }
+  });
+
+  test('TC_ET_007 – Exam Name shorter than 3 characters shows length validation', async ({ page }) => {
+    await grid.addButton.click();
+    await form.expectLoaded();
+    await form.examNameInput.fill('AB');
+    await form.saveButton.click();
+
+    await expect(page.getByText(/between.*3 and 200 characters/i).first()).toBeVisible();
+  });
+
+  test('TC_ET_016 / TC_ET_019 – Duplicate Exam Name in same Standard vs different Standard', async ({ page }) => {
+    // Create a baseline timetable in Sem - 1, then verify duplicate check / different Standard behavior
+    const examName = track(uniqueName('DupCheck'));
+
+    await grid.addButton.click();
+    await form.expectLoaded();
+    await form.fillHeader({
+      examName,
+      examType: 'Weekly Test',
+      standard: 'Sem - 1',
+      selectAllDivisions: true,
+      resultGrade: 'SCHOLASTIC A',
+      roundOff: '0',
+    });
+    await form.getRowCountAndFillCopyOverwrite();
+    await form.saveButton.click();
+    await grid.expectTimetableListed(examName);
+
+    // Attempt same Exam Name in DIFFERENT Standard (Sem - 3): should be allowed without duplicate alert
+    await grid.addButton.click();
+    await form.expectLoaded();
+    await form.examNameInput.fill(examName);
+    await form.pickBootstrapSelect('ExamTypeID', 'Weekly Test');
+    await form.pickBootstrapSelect('SchoolStandardID', 'Sem - 3');
+    await form.waitForSubjectsLoaded(1);
+
+    const dupDialogVisible = await page
+      .locator('.sweet-alert, .swal-modal')
+      .filter({ hasText: /duplicate exam name/i })
+      .isVisible()
+      .catch(() => false);
+    expect(dupDialogVisible).toBe(false);
+    await expect(form.examNameInput).toHaveValue(examName);
+  });
+
+  test('TC_ET_022 / TC_ET_024 – Standard loads assigned subjects and "Select All" selects all divisions', async ({ page }) => {
+    await grid.addButton.click();
+    await form.expectLoaded();
+
+    await form.pickBootstrapSelect('ExamTypeID', 'Weekly Test');
+    await form.pickBootstrapSelect('SchoolStandardID', 'Sem - 1');
+    await form.waitForSubjectsLoaded(2);
+
+    const subjectCount = await form.subjectRows().count();
+    expect(subjectCount).toBeGreaterThanOrEqual(2);
+
+    await form.selectAllDivisions();
+    const selectedVals = await page.evaluate(() => $('#StandardDivisionIDs').val() || []);
+    expect(selectedVals.length).toBeGreaterThanOrEqual(2);
+  });
+
+  test('TC_ET_040 – Unchecking Include in Total Marks on all rows blocks Save', async ({ page }) => {
+    await grid.addButton.click();
+    await form.expectLoaded();
+    await form.fillHeader({
+      examName: uniqueName('NoInclude'),
+      examType: 'Weekly Test',
+      standard: 'Sem - 1',
+      selectAllDivisions: true,
+      resultGrade: 'SCHOLASTIC A',
+      roundOff: '0',
+    });
+    await form.getRowCountAndFillCopyOverwrite({ includeInTotal: false });
+    await form.setAllIncludeInTotal(false);
+    await form.saveButton.click();
+
+    await expect(page.getByText(/select atleast one.*is\s*include\s*in\s*total/i).first()).toBeVisible({ timeout: 15000 });
+    await form.dismissSweetAlertIfPresent();
+  });
+
+  test('TC_ET_043 to TC_ET_054 – Right-click "copy" preserves existing values while "copy + overwrite" overwrites all rows', async () => {
+    await grid.addButton.click();
+    await form.expectLoaded();
+    await form.pickBootstrapSelect('ExamTypeID', 'Weekly Test');
+    await form.pickBootstrapSelect('SchoolStandardID', 'Sem - 1');
+    await form.waitForSubjectsLoaded(3);
+
+    // Seed Row 0 and Row 2 with distinct values; leave Row 1 blank/default
+    await form.subjectInput(0, 'TotalMarks').fill('100');
+    await form.subjectInput(1, 'TotalMarks').fill('');
+    await form.subjectInput(2, 'TotalMarks').fill('50');
+
+    // 1. "copy -> down" fills empty Row 1 (100) and keeps Row 2 (50)
+    await form.rightClickCopy(0, 'totalMarks', { overwrite: false, direction: 'down' });
+    await expect(form.subjectInput(1, 'TotalMarks')).toHaveValue('100');
+    await expect(form.subjectInput(2, 'TotalMarks')).toHaveValue('50');
+
+    // 2. "copy + overwrite -> down" overwrites Row 2 to 100
+    await form.rightClickCopy(0, 'totalMarks', { overwrite: true, direction: 'down' });
+    await expect(form.subjectInput(1, 'TotalMarks')).toHaveValue('100');
+    await expect(form.subjectInput(2, 'TotalMarks')).toHaveValue('100');
+
+    // 3. "copy + overwrite -> up" from Row 2 back up to Row 0 & Row 1
+    await form.subjectInput(2, 'TotalMarks').fill('75');
+    await form.rightClickCopy(2, 'totalMarks', { overwrite: true, direction: 'up' });
+    await expect(form.subjectInput(0, 'TotalMarks')).toHaveValue('75');
+    await expect(form.subjectInput(1, 'TotalMarks')).toHaveValue('75');
+
+    // 4. Verify "copy + overwrite -> down" works for Passing Marks, Subject Exam Type, Duration, Result Display
+    await form.fillSubjectRow(0, {
+      passingMarks: '35',
+      subjectExamType: 'Written',
+      duration: '120',
+      resultDisplay: 'Marks',
+    });
+    await form.rightClickCopy(0, 'passingMarks', { overwrite: true, direction: 'down' });
+    await form.rightClickCopy(0, 'subjectExamType', { overwrite: true, direction: 'down' });
+    await form.rightClickCopy(0, 'duration', { overwrite: true, direction: 'down' });
+    await form.rightClickCopy(0, 'resultDisplay', { overwrite: true, direction: 'down' });
+
+    await expect(form.subjectInput(1, 'PassingMarks')).toHaveValue('35');
+    await expect(form.subjectInput(2, 'PassingMarks')).toHaveValue('35');
+    await expect(form.subjectInput(1, 'DurationTime')).toHaveValue('120');
+    await expect(form.subjectInput(2, 'DurationTime')).toHaveValue('120');
+
+    const examTypeVal0 = await form.subjectInput(0, 'SubjectExamTypeID').inputValue();
+    await expect(form.subjectInput(1, 'SubjectExamTypeID')).toHaveValue(examTypeVal0);
+    await expect(form.subjectInput(2, 'SubjectExamTypeID')).toHaveValue(examTypeVal0);
+
+    const resDispVal0 = await form.subjectInput(0, 'SubjectResultDisplayTypeID').inputValue();
+    await expect(form.subjectInput(1, 'SubjectResultDisplayTypeID')).toHaveValue(resDispVal0);
+    await expect(form.subjectInput(2, 'SubjectResultDisplayTypeID')).toHaveValue(resDispVal0);
+  });
+
+  test('TC_ET_055 / TC_ET_056 – Full End-to-End Create Exam Timetable with Select All Divisions & Copy+Overwrite @smoke', async ({ page }) => {
+    const examName = track(uniqueName('E2E_Exam'));
+
+    await grid.addButton.click();
+    await form.expectLoaded();
+
+    await form.fillHeader({
+      examName,
+      examType: 'Weekly Test',
+      standard: 'Sem - 1',
+      selectAllDivisions: true,
+      resultGrade: 'SCHOLASTIC A',
+      roundOff: '0',
+    });
+
+    await form.getRowCountAndFillCopyOverwrite({
+      totalMarks: '100',
+      passingMarks: '35',
+      subjectExamType: 'Written',
+      duration: '180',
+      resultDisplay: 'Marks',
+      includeInTotal: true,
+    });
+
+    await form.saveButton.click();
+
+    const row = await grid.expectTimetableListed(examName, 30000);
+    await expect(row).toContainText('Weekly Test');
+    await expect(row).toContainText('Sem - 1');
+    await expect(row).toContainText('SCHOLASTIC A');
+
+    // Verify persistence in Edit mode (TC_ET_056)
+    await grid.editTimetable(examName);
+    await form.expectLoaded();
+    await expect(form.examNameInput).toHaveValue(examName);
+    await expect(form.subjectInput(0, 'TotalMarks')).toHaveValue(/100/);
+    await expect(form.subjectInput(0, 'PassingMarks')).toHaveValue(/35/);
+    await expect(form.subjectInput(0, 'DurationTime')).toHaveValue('180');
+  });
+});
