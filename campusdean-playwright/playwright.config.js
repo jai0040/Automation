@@ -56,8 +56,11 @@ module.exports = defineConfig({
     actionTimeout: 15 * 1000,
     navigationTimeout: 30 * 1000,
 
-    /* Viewport configuration */
-    viewport: { width: 1280, height: 720 },
+    /* Maximize browser window in headed mode instead of forcing 1280x720 */
+    viewport: null,
+    launchOptions: {
+      args: ['--start-maximized'],
+    },
 
     /* Allow self-signed or staging SSL certificates if needed */
     ignoreHTTPSErrors: true,
@@ -72,7 +75,11 @@ module.exports = defineConfig({
     {
       name: 'chromium',
       testIgnore: [/student-master\.spec\.js/, /exam-timetable\.spec\.js/, /auth\.setup\.js/],
-      use: { ...devices['Desktop Chrome'] },
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: null,
+        deviceScaleFactor: undefined,
+      },
     },
 
     // Student Master -> Add Student (needs a logged-in session)
@@ -83,6 +90,8 @@ module.exports = defineConfig({
       timeout: 90 * 1000, // forms + saves are slower than login checks
       use: {
         ...devices['Desktop Chrome'],
+        viewport: null,
+        deviceScaleFactor: undefined,
         storageState: 'playwright/.auth/admin.json',
       },
     },
@@ -95,6 +104,8 @@ module.exports = defineConfig({
       timeout: 90 * 1000,
       use: {
         ...devices['Desktop Chrome'],
+        viewport: null,
+        deviceScaleFactor: undefined,
         storageState: 'playwright/.auth/admin.json',
       },
     },

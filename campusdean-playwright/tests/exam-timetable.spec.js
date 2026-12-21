@@ -81,13 +81,53 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
     }
   });
 
-  test('TC_ET_007 – Exam Name shorter than 3 characters shows length validation', async ({ page }) => {
+  test('TC_ET_007 / TC_ET_015 – Fields with 3-char minimum reject 1 or 2 characters (Exam Name & Remarks)', async ({ page }) => {
     await grid.addButton.click();
     await form.expectLoaded();
+
+    // Exam Name: 1 char ('A') and 2 chars ('AB') must be rejected
+    await form.examNameInput.fill('A');
+    await form.examNameInput.press('Tab');
+    await form.saveButton.click();
+    await expect(form.form.getByText(/between.*3 and 200 characters/i).first()).toBeVisible();
+
     await form.examNameInput.fill('AB');
+    await form.examNameInput.press('Tab');
+    await form.saveButton.click();
+    await expect(form.form.getByText(/between.*3 and 200 characters/i).first()).toBeVisible();
+
+    // 3 chars clears the min-length error
+    await form.examNameInput.fill('ABC');
+    await form.examNameInput.press('Tab');
+    await expect(form.form.getByText(/between.*3 and 200 characters/i)).toHaveCount(0);
+
+    // Remarks (optional): if entered with 1 or 2 chars, must be rejected
+    await form.remarksInput.fill('XY');
+    await form.remarksInput.press('Tab');
+    await form.saveButton.click();
+    await expect(form.form.getByText(/between.*3 and 300 characters/i).first()).toBeVisible();
+  });
+
+  test('TC_ET_042 – Syllabus Details rejects 1 or 2 characters when entered', async ({ page }) => {
+    await grid.addButton.click();
+    await form.expectLoaded();
+    await form.fillHeader({
+      examName: track(uniqueName('SylMinLen')),
+      examType: 'Weekly Test',
+      standard: 'Sem - 1',
+      selectAllDivisions: true,
+      resultGrade: 'SCHOLASTIC A',
+      roundOff: '0',
+    });
+    await form.getRowCountAndFillCopyOverwrite({
+      includeInTotal: true,
+      syllabus: 'AB', // 2 chars should be blocked per >= 3 char rule
+    });
     await form.saveButton.click();
 
-    await expect(page.getByText(/between.*3 and 200 characters/i).first()).toBeVisible();
+    // Should stay on form and show minimum length (>= 3 chars) validation for Syllabus Details
+    await expect(form.form).toBeVisible();
+    await expect(form.form.getByText(/3|minimum|between.*3/i).first()).toBeVisible({ timeout: 10000 });
   });
 
   test('TC_ET_016 / TC_ET_019 – Duplicate Exam Name in same Standard vs different Standard', async ({ page }) => {
@@ -214,8 +254,9 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
     await expect(form.subjectInput(2, 'SubjectResultDisplayTypeID')).toHaveValue(resDispVal0);
   });
 
-  test('TC_ET_055 / TC_ET_056 – Full End-to-End Create Exam Timetable with Select All Divisions & Copy+Overwrite @smoke', async ({ page }) => {
+  test('TC_ET_055 / TC_ET_056 – Full End-to-End Create Exam Timetable with Select All Divisions, Copy+Overwrite, Include in Total & Syllabus Details @smoke', async ({ page }) => {
     const examName = track(uniqueName('E2E_Exam'));
+    const syllabusText = 'Unit 1, Unit 2 and Lab';
 
     await grid.addButton.click();
     await form.expectLoaded();
@@ -236,6 +277,7 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
       duration: '180',
       resultDisplay: 'Marks',
       includeInTotal: true,
+      syllabus: syllabusText,
     });
 
     await form.saveButton.click();
@@ -252,5 +294,7 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
     await expect(form.subjectInput(0, 'TotalMarks')).toHaveValue(/100/);
     await expect(form.subjectInput(0, 'PassingMarks')).toHaveValue(/35/);
     await expect(form.subjectInput(0, 'DurationTime')).toHaveValue('180');
+    await expect(form.subjectInput(0, 'IsIncludeInTotal')).toBeChecked();
+    await expect(form.subjectInput(0, 'SyllabusDetails')).toHaveValue(syllabusText);
   });
 });

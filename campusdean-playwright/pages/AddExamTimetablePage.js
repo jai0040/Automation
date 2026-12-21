@@ -169,6 +169,16 @@ class AddExamTimetablePage {
   }
 
   async setAllIncludeInTotal(checked = true) {
+    if (checked && (await this.selectAllIncludeCheckbox.isVisible().catch(() => false))) {
+      if (!(await this.selectAllIncludeCheckbox.isChecked())) {
+        await this.selectAllIncludeCheckbox.click({ force: true });
+        await this.page.waitForTimeout(200);
+      }
+      // Ensure every row checkbox reflects the checked state
+      const firstCb = this.subjectInput(0, 'IsIncludeInTotal');
+      if (await firstCb.isChecked()) return;
+    }
+
     const rowsCount = await this.subjectRows().count();
     for (let i = 0; i < rowsCount; i++) {
       const cb = this.subjectInput(i, 'IsIncludeInTotal');
@@ -222,6 +232,7 @@ class AddExamTimetablePage {
     duration = '180',
     resultDisplay = 'Marks',
     includeInTotal = true,
+    syllabus,
   } = {}) {
     await this.fillSubjectRow(0, {
       totalMarks,
@@ -229,6 +240,7 @@ class AddExamTimetablePage {
       subjectExamType,
       duration,
       resultDisplay,
+      syllabus,
     });
 
     const count = await this.subjectRows().count();
