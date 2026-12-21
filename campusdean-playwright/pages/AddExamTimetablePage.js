@@ -41,22 +41,44 @@ class AddExamTimetablePage {
   }
 
   async pickBootstrapSelect(selectId, optionText) {
-    const container = this.page.locator(`.bootstrap-select:has(#${selectId})`).first();
-    await expect(container).toBeVisible({ timeout: 15000 });
-    await container.locator('button.dropdown-toggle').first().click();
+    const select = this.page.locator(`#${selectId}`);
 
-    // Bootstrap-Select inside tables often uses data-container="body" (.bs-container.open / body > .bootstrap-select.open)
-    const menu = container
-      .locator('.dropdown-menu:visible')
-      .or(this.page.locator('.bs-container.open .dropdown-menu:visible, body > .bootstrap-select.open .dropdown-menu:visible'))
-      .first();
-    await expect(menu).toBeVisible({ timeout: 10000 });
-    const item = menu
-      .locator('li a')
-      .filter({ hasText: new RegExp(`^\\s*${esc(optionText)}\\s*$`, 'i') })
-      .first();
-    await expect(item).toBeVisible({ timeout: 10000 });
-    await item.click();
+    // Wait until the original select element is available.
+    await expect(select).toBeAttached({ timeout: 15000 });
+
+    // Find the Bootstrap Select wrapper from the select element itself.
+    const container = select.locator(
+      'xpath=ancestor::div[contains(concat(" ", normalize-space(@class), " "), " bootstrap-select ")][1]'
+    );
+
+    // If Bootstrap Select is initialized, use its dropdown.
+    if (await container.count()) {
+      await expect(container).toBeVisible({ timeout: 15000 });
+
+      const toggle = container.locator('button.dropdown-toggle').first();
+      await toggle.click();
+
+      // The dropdown can be rendered outside the original wrapper.
+      const menu = this.page.locator(
+        '.bs-container.open .dropdown-menu:visible, ' +
+        '.bootstrap-select.open .dropdown-menu:visible'
+      ).last();
+
+      await expect(menu).toBeVisible({ timeout: 10000 });
+
+      const item = menu.locator('li a').filter({
+        hasText: new RegExp(`^\\s*${esc(optionText)}\\s*$`, 'i')
+      }).first();
+
+      await expect(item).toBeVisible({ timeout: 10000 });
+      await item.click();
+    } else {
+      // Fallback if the control is a normal HTML select.
+      await select.selectOption({ label: optionText });
+    }
+
+    // Wait for the selection to be applied.
+    await expect(select).toHaveValue(/.+/, { timeout: 10000 });
   }
 
   async selectAllDivisions() {
@@ -89,7 +111,15 @@ class AddExamTimetablePage {
   }
 
   async waitForSubjectsLoaded(minRows = 1) {
-    await expect.poll(async () => this.subjectRows().count(), { timeout: 20000 }).toBeGreaterThanOrEqual(minRows);
+    await expect(this.form).toBeVisible({ timeout: 15000 });
+
+    await expect.poll(
+      async () => this.subjectRows().count(),
+      {
+        timeout: 20000,
+        message: 'Subject rows not loaded after selecting the exam standard'
+      }
+    ).toBeGreaterThanOrEqual(minRows);
   }
 
   subjectInput(rowIdx, suffix) {
@@ -141,32 +171,52 @@ class AddExamTimetablePage {
    * Right-clicks a td.indicator cell on rowIdx and triggers `copy` or `copy + overwrite`
    * in either `down` or `up` direction.
    */
+
   async rightClickCopy(rowIdx, fieldKey, { overwrite = false, direction = 'down' } = {}) {
     const suffix = COPY_FIELD_MAP[fieldKey];
-    if (!suffix) throw new Error(`Unknown copy fieldKey: ${fieldKey}`);
+    if (!suffix) {
+      throw new Error(`Unknown copy fieldKey: ${fieldKey}`);
+    }
 
     const fieldEl = this.subjectInput(rowIdx, suffix);
-    const td = fieldEl.locator('xpath=ancestor::td[contains(@class,"indicator")][1]');
+    const td = fieldEl.locator(
+      'xpath=ancestor::td[contains(@class,"indicator")][1]'
+    );
+
     await td.scrollIntoViewIfNeeded();
     await td.click({ button: 'right' });
 
-    const menu = this.page.locator('#indicatorclone.k-context-menu:visible, ul.k-context-menu:visible').last();
+    const menu = this.page.locator(
+      '#indicatorclone.k-context-menu:visible, ul.k-context-menu:visible'
+    ).last();
+
     await expect(menu).toBeVisible({ timeout: 10000 });
 
-    const modeLi = menu.locator(overwrite ? 'li.copy.overwrite' : 'li.copy.normal').first();
-    await expect(modeLi).toBeVisible({ timeout: 5000 });
-    const modeLink = modeLi.locator('> .k-link, > span').first();
-    await modeLink.hover();
+    const modeLi = menu.locator(
+      overwrite ? 'li.copy.overwrite' : 'li.copy.normal'
+    ).first();
 
-    const dirIcon = direction === 'up' ? 'i.fa-arrow-up' : 'i.fa-arrow-down';
-    const dirItem = modeLi.locator(`li:has(${dirIcon})`).first();
-    if (!(await dirItem.isVisible({ timeout: 1200 }).catch(() => false))) {
-      await modeLi.hover();
-    }
-    await expect(dirItem).toBeVisible({ timeout: 5000 });
+    await expect(modeLi).toBeVisible({ timeout: 5000 });
+
+    // Hover the parent menu item to open its submenu.
+    await modeLi.hover();
+
+    const dirIcon = direction === 'up'
+      ? 'i.fa-arrow-up'
+      : 'i.fa-arrow-down';
+
+    const dirItem = modeLi.locator(
+      `li:has(${dirIcon})`
+    ).first();
+
+    // Wait until the submenu item becomes visible.
+    await expect(dirItem).toBeVisible({ timeout: 10000 });
+
     await dirItem.click();
-    await this.page.waitForTimeout(250);
+
+    await expect(menu).toBeHidden({ timeout: 5000 }).catch(() => { });
   }
+
 
   async setAllIncludeInTotal(checked = true) {
     if (checked && (await this.selectAllIncludeCheckbox.isVisible().catch(() => false))) {
@@ -205,8 +255,16 @@ class AddExamTimetablePage {
     if (examType) {
       await this.pickBootstrapSelect('ExamTypeID', examType);
     }
+
     if (standard) {
       await this.pickBootstrapSelect('SchoolStandardID', standard);
+
+      await expect(this.standardSelect).toHaveValue(
+        await this.standardSelect.locator('option', {
+          hasText: standard
+        }).getAttribute('value')
+      );
+
       await this.waitForSubjectsLoaded(1);
     }
     if (selectAllDivisions) {

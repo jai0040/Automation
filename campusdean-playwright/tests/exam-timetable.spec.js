@@ -184,6 +184,7 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
   test('TC_ET_040 – Unchecking Include in Total Marks on all rows blocks Save', async ({ page }) => {
     await grid.addButton.click();
     await form.expectLoaded();
+
     await form.fillHeader({
       examName: uniqueName('NoInclude'),
       examType: 'Weekly Test',
@@ -192,20 +193,31 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
       resultGrade: 'SCHOLASTIC A',
       roundOff: '0',
     });
-    await form.getRowCountAndFillCopyOverwrite({ includeInTotal: false });
+
+    await form.getRowCountAndFillCopyOverwrite();
     await form.setAllIncludeInTotal(false);
+
     await form.saveButton.click();
 
-    await expect(page.getByText(/select atleast one.*is\s*include\s*in\s*total/i).first()).toBeVisible({ timeout: 15000 });
+    await expect(
+      page.getByText(/select atleast one.*is\s*include\s*in\s*total/i).first()
+    ).toBeVisible({ timeout: 15000 });
+
     await form.dismissSweetAlertIfPresent();
   });
 
   test('TC_ET_043 to TC_ET_054 – Right-click "copy" preserves existing values while "copy + overwrite" overwrites all rows', async () => {
     await grid.addButton.click();
     await form.expectLoaded();
-    await form.pickBootstrapSelect('ExamTypeID', 'Weekly Test');
-    await form.pickBootstrapSelect('SchoolStandardID', 'Sem - 1');
-    await form.waitForSubjectsLoaded(3);
+
+    await form.fillHeader({
+      examName,
+      examType: 'Weekly Test',
+      standard: 'Sem - 3',
+      selectAllDivisions: true,
+      resultGrade: 'SCHOLASTIC A',
+      roundOff: '0',
+    });
 
     // Seed Row 0 and Row 2 with distinct values; leave Row 1 blank/default
     await form.subjectInput(0, 'TotalMarks').fill('100');
