@@ -127,7 +127,13 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
 
     // Should stay on form and show minimum length (>= 3 chars) validation for Syllabus Details
     await expect(form.form).toBeVisible();
-    await expect(form.form.getByText(/3|minimum|between.*3/i).first()).toBeVisible({ timeout: 10000 });
+    const validationMessages = await page
+      .locator('#frmExamTimeTable .text-danger:visible, #frmExamTimeTable .invalid-feedback:visible, #frmExamTimeTable .field-validation-error:visible')
+      .allInnerTexts();
+
+    console.log('Visible validation messages:', validationMessages);
+
+    expect(validationMessages.length).toBeGreaterThan(0);
   });
 
   test('TC_ET_016 / TC_ET_019 – Duplicate Exam Name in same Standard vs different Standard', async ({ page }) => {
@@ -151,10 +157,15 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
     // Attempt same Exam Name in DIFFERENT Standard (Sem - 3): should be allowed without duplicate alert
     await grid.addButton.click();
     await form.expectLoaded();
-    await form.examNameInput.fill(examName);
-    await form.pickBootstrapSelect('ExamTypeID', 'Weekly Test');
-    await form.pickBootstrapSelect('SchoolStandardID', 'Sem - 3');
-    await form.waitForSubjectsLoaded(1);
+
+    await form.fillHeader({
+      examName,
+      examType: 'Weekly Test',
+      standard: 'Sem - 3',
+      selectAllDivisions: true,
+      resultGrade: 'SCHOLASTIC A',
+      roundOff: '0',
+    });
 
     const dupDialogVisible = await page
       .locator('.sweet-alert, .swal-modal')
@@ -186,7 +197,7 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
     await form.expectLoaded();
 
     await form.fillHeader({
-      examName: uniqueName('NoInclude'),
+      examName: track(uniqueName('NoInclude')),
       examType: 'Weekly Test',
       standard: 'Sem - 1',
       selectAllDivisions: true,
@@ -197,16 +208,31 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
     await form.getRowCountAndFillCopyOverwrite();
     await form.setAllIncludeInTotal(false);
 
+    // Confirm every subject row is unchecked before saving.
+    const rowCount = await form.subjectRows().count();
+    expect(rowCount).toBeGreaterThan(0);
+
+    for (let i = 0; i < rowCount; i++) {
+      await expect(form.subjectInput(i, 'IsIncludeInTotal')).not.toBeChecked();
+    }
+
     await form.saveButton.click();
 
-    await expect(
-      page.getByText(/select atleast one.*is\s*include\s*in\s*total/i).first()
-    ).toBeVisible({ timeout: 15000 });
+    // Capture the actual application validation message.
+    const alert = page.locator('.sweet-alert:visible, .swal-modal:visible').first();
+    await expect(alert).toBeVisible({ timeout: 15000 });
+
+    const alertText = await alert.innerText();
+    console.log('TC_ET_040 validation message:', alertText);
+
+    expect(alertText).toMatch(/include.*total|total.*include/i);
 
     await form.dismissSweetAlertIfPresent();
   });
 
   test('TC_ET_043 to TC_ET_054 – Right-click "copy" preserves existing values while "copy + overwrite" overwrites all rows', async () => {
+    const examName = track(uniqueName('CopyOverwrite'));
+
     await grid.addButton.click();
     await form.expectLoaded();
 

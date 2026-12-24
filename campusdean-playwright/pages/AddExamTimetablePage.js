@@ -163,7 +163,9 @@ class AddExamTimetablePage {
       }
     }
     if (data.syllabus !== undefined) {
-      await this.subjectInput(rowIdx, 'SyllabusDetails').fill(String(data.syllabus));
+      const syllabusInput = this.subjectInput(rowIdx, 'SyllabusDetails');
+      await syllabusInput.fill(String(data.syllabus));
+      await syllabusInput.press('Tab');
     }
   }
 
@@ -252,6 +254,7 @@ class AddExamTimetablePage {
       await this.examNameInput.fill(examName);
       await this.examNameInput.press('Tab');
     }
+
     if (examType) {
       await this.pickBootstrapSelect('ExamTypeID', examType);
     }
@@ -264,22 +267,29 @@ class AddExamTimetablePage {
           hasText: standard
         }).getAttribute('value')
       );
-
-      await this.waitForSubjectsLoaded(1);
     }
+
     if (selectAllDivisions) {
       await this.selectAllDivisions();
     } else if (divisions.length) {
       await this.selectDivisions(divisions);
     }
+
     if (resultGrade) {
       await this.pickBootstrapSelect('ResultGradeID', resultGrade);
     }
+
     if (roundOff !== undefined && roundOff !== '') {
       await this.pickBootstrapSelect('RoundOff', String(roundOff));
     }
+
     if (remarks) {
       await this.remarksInput.fill(remarks);
+    }
+
+    // Wait after completing the header selections.
+    if (standard) {
+      await this.waitForSubjectsLoaded(1);
     }
   }
 
