@@ -32,6 +32,7 @@ class ExamTimetablePage {
 
   async open() {
     await this.page.goto('/Dashboard/Index', { waitUntil: 'load' });
+    await this.page.locator('#Loader').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => { });
 
     if (await this.addButton.isVisible().catch(() => false)) {
       return;
@@ -39,6 +40,7 @@ class ExamTimetablePage {
 
     if (!(await this.menuExamTimetable.isVisible().catch(() => false))) {
       await expect(this.menuExam).toBeVisible({ timeout: 15000 });
+      await this.page.locator('#Loader').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => { });
       await this.menuExam.click();
       if (!(await this.menuExamTimetable.isVisible({ timeout: 1500 }).catch(() => false))) {
         await this.menuExam.click();

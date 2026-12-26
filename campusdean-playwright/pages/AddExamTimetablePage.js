@@ -27,6 +27,9 @@ class AddExamTimetablePage {
     this.resultGradeSelect = page.locator('#ResultGradeID');
     this.roundOffSelect = page.locator('#RoundOff');
     this.remarksInput = page.locator('#Remarks');
+    this.showExamTimetableInMobileAppCheckbox = page.locator('#IsApplicableMobileApp');
+    this.showResultInMobileAppCheckbox = page.locator('#ShowResultInMobileApp');
+    this.displayCombinedMarksInMobileAppCheckbox = page.locator('#CombineResultInMobileApp');
     this.selectAllIncludeCheckbox = page.locator('#selectAll');
 
     this.saveButton = page.locator('button.btnSaveExamTimeTable');
@@ -193,15 +196,14 @@ class AddExamTimetablePage {
     ).last();
 
     await expect(menu).toBeVisible({ timeout: 10000 });
+    // Let Kendo ContextMenu 500ms fadeIn finish before hovering submenu items
+    await this.page.waitForTimeout(350);
 
     const modeLi = menu.locator(
       overwrite ? 'li.copy.overwrite' : 'li.copy.normal'
     ).first();
 
     await expect(modeLi).toBeVisible({ timeout: 5000 });
-
-    // Hover the parent menu item to open its submenu.
-    await modeLi.hover();
 
     const dirIcon = direction === 'up'
       ? 'i.fa-arrow-up'
@@ -210,6 +212,17 @@ class AddExamTimetablePage {
     const dirItem = modeLi.locator(
       `li:has(${dirIcon})`
     ).first();
+
+    // Hover the parent menu link; retry nudge/mouseenter if Kendo submenu did not open yet
+    const modeLink = modeLi.locator('> .k-link, > span').first();
+    await modeLink.hover();
+    if (!(await dirItem.isVisible({ timeout: 1500 }).catch(() => false))) {
+      await this.examNameInput.hover().catch(() => { });
+      await modeLi.hover();
+    }
+    if (!(await dirItem.isVisible({ timeout: 1500 }).catch(() => false))) {
+      await modeLi.dispatchEvent('mouseenter');
+    }
 
     // Wait until the submenu item becomes visible.
     await expect(dirItem).toBeVisible({ timeout: 10000 });
@@ -221,23 +234,34 @@ class AddExamTimetablePage {
 
 
   async setAllIncludeInTotal(checked = true) {
-    if (checked && (await this.selectAllIncludeCheckbox.isVisible().catch(() => false))) {
-      if (!(await this.selectAllIncludeCheckbox.isChecked())) {
+    if (await this.selectAllIncludeCheckbox.isVisible().catch(() => false)) {
+      const selectAllChecked = await this.selectAllIncludeCheckbox.isChecked();
+      if (selectAllChecked !== checked) {
         await this.selectAllIncludeCheckbox.click({ force: true });
         await this.page.waitForTimeout(200);
       }
-      // Ensure every row checkbox reflects the checked state
-      const firstCb = this.subjectInput(0, 'IsIncludeInTotal');
-      if (await firstCb.isChecked()) return;
     }
 
     const rowsCount = await this.subjectRows().count();
     for (let i = 0; i < rowsCount; i++) {
       const cb = this.subjectInput(i, 'IsIncludeInTotal');
-      if ((await cb.isChecked()) !== checked) {
-        await cb.click({ force: true });
-      }
+      await cb.setChecked(checked, { force: true });
     }
+  }
+
+  async setCustomCheckbox(checkboxLocator, checked = true) {
+    await expect(checkboxLocator).toBeAttached({ timeout: 10000 });
+    if ((await checkboxLocator.isChecked()) === Boolean(checked)) {
+      return;
+    }
+    const id = await checkboxLocator.getAttribute('id');
+    const visibleTarget = id
+      ? this.page.locator(`label[for="${id}"], label:has(#${id}) span.checkmark`).first()
+      : checkboxLocator.locator('xpath=following-sibling::span[contains(@class,"checkmark")][1]').first();
+
+    await visibleTarget.scrollIntoViewIfNeeded();
+    await visibleTarget.click();
+    await expect(checkboxLocator).toBeChecked({ checked: Boolean(checked) });
   }
 
   async fillHeader({
@@ -249,6 +273,10 @@ class AddExamTimetablePage {
     resultGrade,
     roundOff,
     remarks,
+    showExamTimetableInMobileApp,
+    showResultInMobileApp,
+    displayCombinedMarksInMobileApp,
+    waitForSubjects = true,
   }) {
     if (examName !== undefined) {
       await this.examNameInput.fill(examName);
@@ -287,8 +315,18 @@ class AddExamTimetablePage {
       await this.remarksInput.fill(remarks);
     }
 
+    if (showExamTimetableInMobileApp !== undefined) {
+      await this.setCustomCheckbox(this.showExamTimetableInMobileAppCheckbox, showExamTimetableInMobileApp);
+    }
+    if (showResultInMobileApp !== undefined) {
+      await this.setCustomCheckbox(this.showResultInMobileAppCheckbox, showResultInMobileApp);
+    }
+    if (displayCombinedMarksInMobileApp !== undefined) {
+      await this.setCustomCheckbox(this.displayCombinedMarksInMobileAppCheckbox, displayCombinedMarksInMobileApp);
+    }
+
     // Wait after completing the header selections.
-    if (standard) {
+    if (standard && waitForSubjects) {
       await this.waitForSubjectsLoaded(1);
     }
   }

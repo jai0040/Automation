@@ -101,6 +101,7 @@ module.exports = defineConfig({
       name: 'exam-timetable',
       testMatch: /exam-timetable\.spec\.js/,
       dependencies: ['setup'],
+      fullyParallel: false,
       timeout: 90 * 1000,
       use: {
         ...devices['Desktop Chrome'],
