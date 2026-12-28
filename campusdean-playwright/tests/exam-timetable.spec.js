@@ -181,7 +181,7 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
     await form.expectLoaded();
 
     await form.pickBootstrapSelect('ExamTypeID', 'Weekly Test');
-    await form.pickBootstrapSelect('SchoolStandardID', 'Sem - 1');
+    await form.pickBootstrapSelect('SchoolStandardID', '1');
     await form.waitForSubjectsLoaded(2);
 
     const subjectCount = await form.subjectRows().count();
@@ -340,7 +340,32 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
     await expect(form.subjectInput(0, 'SyllabusDetails')).toHaveValue(syllabusText);
   });
 
-  test('TC_ET_064 – Mobile App checkboxes (Show Exam Timetable, Show Result, Display Combined Marks) can be selected and persist in Edit mode', async () => {
+  test('TC_ET_058 – Add (+) and Remove (x) subject row in Subject Details grid', async () => {
+    await grid.addButton.click();
+    await form.expectLoaded();
+    await form.pickBootstrapSelect('ExamTypeID', 'Weekly Test');
+    await form.pickBootstrapSelect('SchoolStandardID', '1');
+    await form.waitForSubjectsLoaded(2);
+
+    const initialCount = await form.subjectRows().count();
+    const newIdx = await form.addSubjectRow();
+    expect(await form.subjectRows().count()).toBe(initialCount + 1);
+
+    const firstSubject = (await form.subjectInput(0, 'SubjectID').locator('option:checked').innerText()).trim();
+    await form.fillSubjectRow(newIdx, {
+      subject: firstSubject,
+      totalMarks: '50',
+      passingMarks: '18',
+      subjectExamType: 'Oral',
+      duration: '60',
+      resultDisplay: 'Marks',
+    });
+
+    await form.removeSubjectRow(newIdx);
+    expect(await form.subjectRows().count()).toBe(initialCount);
+  });
+
+  test('TC_ET_064 – Mobile App checkboxes (Show Exam Timetable, Show Result, Display Combined Marks) persist when a subject appears twice', async () => {
     const examName = track(uniqueName('MobileFlags'));
 
     await grid.addButton.click();
@@ -349,7 +374,7 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
     await form.fillHeader({
       examName,
       examType: 'Weekly Test',
-      standard: 'Sem - 1',
+      standard: '1',
       selectAllDivisions: true,
       resultGrade: 'SCHOLASTIC A',
       roundOff: '0',
@@ -358,13 +383,26 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
       displayCombinedMarksInMobileApp: true,
     });
 
+    await form.getRowCountAndFillCopyOverwrite({ includeInTotal: true });
+
+    // Add the same subject a second time (e.g. Oral) so Display Combined Marks applies
+    const newIdx = await form.addSubjectRow();
+    const firstSubject = (await form.subjectInput(0, 'SubjectID').locator('option:checked').innerText()).trim();
+    await form.fillSubjectRow(newIdx, {
+      subject: firstSubject,
+      totalMarks: '50',
+      passingMarks: '18',
+      subjectExamType: 'Oral',
+      duration: '60',
+      resultDisplay: 'Marks',
+      includeInTotal: true,
+    });
+
     await expect(form.showExamTimetableInMobileAppCheckbox).toBeChecked();
     await expect(form.showResultInMobileAppCheckbox).toBeChecked();
     await expect(form.displayCombinedMarksInMobileAppCheckbox).toBeChecked();
 
-    await form.getRowCountAndFillCopyOverwrite({ includeInTotal: true });
     await form.saveButton.click();
-
     await grid.expectTimetableListed(examName, 30000);
 
     // Verify all 3 Mobile App checkboxes persist when re-opened in Edit mode

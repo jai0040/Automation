@@ -35,6 +35,7 @@ class AddExamTimetablePage {
     this.saveButton = page.locator('button.btnSaveExamTimeTable');
     this.cancelButton = page.locator('a[onclick*="CreateCancel"]').first();
     this.printButton = page.locator('a[onclick*="PrintTimeTable"]').first();
+    this.addSubjectRowButton = page.locator('#ExamTimeTable tfoot button, button[data-bind*="addNewRow"]').first();
   }
 
   async expectLoaded(timeout = 30000) {
@@ -59,9 +60,10 @@ class AddExamTimetablePage {
       await expect(container).toBeVisible({ timeout: 15000 });
 
       const toggle = container.locator('button.dropdown-toggle').first();
+      await toggle.scrollIntoViewIfNeeded();
       await toggle.click();
 
-      // The dropdown can be rendered outside the original wrapper.
+      // The dropdown can be rendered outside the original wrapper (.bs-container.open).
       const menu = this.page.locator(
         '.bs-container.open .dropdown-menu:visible, ' +
         '.bootstrap-select.open .dropdown-menu:visible'
@@ -75,6 +77,7 @@ class AddExamTimetablePage {
 
       await expect(item).toBeVisible({ timeout: 10000 });
       await item.click();
+      await expect(menu).toBeHidden({ timeout: 5000 }).catch(() => { });
     } else {
       // Fallback if the control is a normal HTML select.
       await select.selectOption({ label: optionText });
@@ -129,7 +132,27 @@ class AddExamTimetablePage {
     return this.page.locator(`#ExamTimeTableSubjectDetailsList__${rowIdx}_${suffix}`);
   }
 
+  async addSubjectRow() {
+    const before = await this.subjectRows().count();
+    await this.addSubjectRowButton.scrollIntoViewIfNeeded();
+    await this.addSubjectRowButton.click();
+    await expect.poll(async () => this.subjectRows().count(), { timeout: 10000 }).toBe(before + 1);
+    return before; // new row index
+  }
+
+  async removeSubjectRow(rowIdx) {
+    const before = await this.subjectRows().count();
+    const removeBtn = this.subjectRows().nth(rowIdx).locator('td:visible').first().locator('button, a').first();
+    await removeBtn.scrollIntoViewIfNeeded();
+    await removeBtn.click();
+    await expect.poll(async () => this.subjectRows().count(), { timeout: 10000 }).toBe(before - 1);
+  }
+
   async fillSubjectRow(rowIdx, data = {}) {
+    if (data.subject) {
+      const selectId = `ExamTimeTableSubjectDetailsList__${rowIdx}_SubjectID`;
+      await this.pickBootstrapSelect(selectId, data.subject);
+    }
     if (data.totalMarks !== undefined) {
       const el = this.subjectInput(rowIdx, 'TotalMarks');
       await el.fill(String(data.totalMarks));
@@ -292,8 +315,8 @@ class AddExamTimetablePage {
 
       await expect(this.standardSelect).toHaveValue(
         await this.standardSelect.locator('option', {
-          hasText: standard
-        }).getAttribute('value')
+          hasText: new RegExp(`^\\s*${esc(standard)}\\s*$`, 'i')
+        }).first().getAttribute('value')
       );
     }
 
