@@ -351,9 +351,8 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
     const newIdx = await form.addSubjectRow();
     expect(await form.subjectRows().count()).toBe(initialCount + 1);
 
-    const firstSubject = (await form.subjectInput(0, 'SubjectID').locator('option:checked').innerText()).trim();
     await form.fillSubjectRow(newIdx, {
-      subject: firstSubject,
+      subject: 'C Language (T)',
       totalMarks: '50',
       passingMarks: '18',
       subjectExamType: 'Oral',
@@ -387,9 +386,8 @@ test.describe('Exam Timetable – Grid, Validation, Copy & Persistence', () => {
 
     // Add the same subject a second time (e.g. Oral) so Display Combined Marks applies
     const newIdx = await form.addSubjectRow();
-    const firstSubject = (await form.subjectInput(0, 'SubjectID').locator('option:checked').innerText()).trim();
     await form.fillSubjectRow(newIdx, {
-      subject: firstSubject,
+      subject: 'C Language (T)',
       totalMarks: '50',
       passingMarks: '18',
       subjectExamType: 'Oral',
