@@ -49,8 +49,9 @@ class StudentMasterPage {
   /** Dashboard → Student → Student Master, exactly like the recorded flow. */
   async open() {
     await this.page.goto('/Dashboard/Index', {
-      waitUntil: 'domcontentloaded',
+      waitUntil: 'load',
     });
+    await this.page.locator('#Loader').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => { });
 
     // If already on Student Master grid, do not navigate again.
     if (await this.addStudentButton.isVisible().catch(() => false)) {
@@ -59,7 +60,11 @@ class StudentMasterPage {
 
     if (!(await this.menuStudentMaster.isVisible().catch(() => false))) {
       await expect(this.menuStudent).toBeVisible({ timeout: 15000 });
+      await this.page.locator('#Loader').waitFor({ state: 'hidden', timeout: 15000 }).catch(() => { });
       await this.menuStudent.click();
+      if (!(await this.menuStudentMaster.isVisible({ timeout: 1500 }).catch(() => false))) {
+        await this.menuStudent.click();
+      }
     }
 
     await expect(this.menuStudentMaster).toBeVisible({ timeout: 15000 });

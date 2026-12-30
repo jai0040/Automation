@@ -31,8 +31,6 @@ const FIELD_IDS = {
   'APAAR ID': '#ApaarNo',
   'Father Name': '#FatherName',
   'Mother Name': '#MotherName',
-  'Total Family Members': '#TotalFamilyMembers',
-  'Annual Family Income': '#AnnualFamilyIncome',
   'Roll No.': '#RollNo',
   'Student Code': '#StudentCode',
   'Exam Seat No.': '#ExamSeatNo',
@@ -143,6 +141,7 @@ class AddStudentPage {
     return this.page
       .getByLabel(label, { exact })
       .nth(nth)
+      .or(this.page.getByRole('textbox', { name: label, exact }).nth(nth))
       .or(this.page.locator(`input[id*="${label.replace(/\s+/g, '')}" i]`))
       .first();
   }
@@ -187,17 +186,35 @@ class AddStudentPage {
   async setCheckbox(checkboxLocator, checked = true) {
     await expect(checkboxLocator).toBeAttached();
 
-    const currentState = await checkboxLocator.isChecked();
-
-    if (currentState === checked) {
+    const target = Boolean(checked);
+    if ((await checkboxLocator.isChecked()) === target) {
       return;
     }
 
-    await checkboxLocator.evaluate((element) => {
-      element.click();
-    });
+    await checkboxLocator.evaluate((el, state) => {
+      el.checked = state;
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      if (window.jQuery) window.jQuery(el).trigger('change');
+    }, target);
 
-    await expect(checkboxLocator).toBeChecked({ checked });
+    await expect(checkboxLocator).toBeChecked({ checked: target });
+  }
+
+  async fillKendoComboOrInput(selector, value) {
+    const loc = this.page.locator(selector);
+    if (!(await loc.count())) return;
+    await loc.evaluate((el, val) => {
+      const $ = window.jQuery || window.$;
+      const kcb = $ && $(el).data('kendoComboBox');
+      if (kcb) {
+        kcb.text(val);
+        kcb.value(val);
+        kcb.trigger('change');
+      } else {
+        el.value = val;
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }, String(value));
   }
 
   static newStudent(overrides = {}) {
@@ -336,6 +353,7 @@ class AddStudentPage {
       );
 
       $(el).datepicker('setDate', selectedDate);
+      $(el).trigger('changeDate').trigger('change');
     }, { day, month, year });
 
     // Verify that the datepicker retained the value.
@@ -508,8 +526,12 @@ class AddStudentPage {
 
   async fillFatherDetails(father = {}) {
     if (father.name) await this.field('Father Name').fill(father.name).catch(() => { });
-    if (father.dob) await this.page.locator('#strFatherBirthDate').fill(father.dob).catch(() => { });
-    if (father.organisation) await this.page.locator('#FatherOrganisation').fill(father.organisation).catch(() => { });
+    if (father.dob) {
+      const dob = this.page.locator('#strFatherBirthDate');
+      await dob.fill(father.dob).catch(() => { });
+      await dob.press('Escape').catch(() => { });
+    }
+    if (father.organisation) await this.fillKendoComboOrInput('#FatherOrganisation', father.organisation);
     if (father.designation) await this.page.locator('#FatherDesignation').fill(father.designation).catch(() => { });
     if (father.institute) await this.page.locator('#FatherInstitute').fill(father.institute).catch(() => { });
     if (father.aadhar) await this.page.locator('#FatherAadharNo').fill(father.aadhar).catch(() => { });
@@ -519,8 +541,12 @@ class AddStudentPage {
 
   async fillMotherDetails(mother = {}) {
     if (mother.name) await this.field('Mother Name').fill(mother.name).catch(() => { });
-    if (mother.dob) await this.page.locator('#strMotherBirthDate').fill(mother.dob).catch(() => { });
-    if (mother.organisation) await this.page.locator('#MotherOrganisation').fill(mother.organisation).catch(() => { });
+    if (mother.dob) {
+      const dob = this.page.locator('#strMotherBirthDate');
+      await dob.fill(mother.dob).catch(() => { });
+      await dob.press('Escape').catch(() => { });
+    }
+    if (mother.organisation) await this.fillKendoComboOrInput('#MotherOrganisation', mother.organisation);
     if (mother.designation) await this.page.locator('#MotherDesignation').fill(mother.designation).catch(() => { });
     if (mother.institute) await this.page.locator('#MotherInstitute').fill(mother.institute).catch(() => { });
     if (mother.aadhar) await this.page.locator('#MotherAadharNo').fill(mother.aadhar).catch(() => { });
@@ -572,7 +598,7 @@ class AddStudentPage {
 
     if (admin.previousSchool) {
       const p = admin.previousSchool;
-      if (p.lastSchoolName) await this.field('Last School Name').fill(p.lastSchoolName).catch(() => { });
+      if (p.lastSchoolName) await this.fillKendoComboOrInput('#LastSchoolName', p.lastSchoolName);
       if (p.schoolBoard) await this.field('School Board').fill(p.schoolBoard).catch(() => { });
       if (p.percentage) await this.field('percentage').fill(p.percentage).catch(() => { });
     }
